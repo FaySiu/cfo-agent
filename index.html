@@ -1,0 +1,1179 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>财务总监智能体 · 上市审核驾驶舱</title>
+<script src="js/vendor/Chart.min.js"></script>
+<script src="js/vendor/xlsx.full.min.js"></script>
+<script src="js/vendor/pdf.min.js"></script>
+<style>
+  /* ===== 设计令牌 ===== */
+  :root{
+    --primary:#0F4C81;
+    --primary-50:#F0F7FF;
+    --primary-100:#D8E9F7;
+    --primary-600:#0A3A63;
+    --primary-700:#072A49;
+    --ink:#0F172A;
+    --sub:#475569;
+    --muted:#94A3B8;
+    --line:#E2E8F0;
+    --line-light:#F1F5F9;
+    --bg:#F8FAFC;
+    --card:#FFFFFF;
+    --success:#0D9488;
+    --success-50:#F0FDFA;
+    --warning:#D97706;
+    --warning-50:#FFFBEB;
+    --danger:#DC2626;
+    --danger-50:#FEF2F2;
+    --violet:#7C3AED;
+    --violet-50:#F5F3FF;
+    --radius-sm:8px;
+    --radius:14px;
+    --radius-lg:20px;
+    --shadow-sm:0 1px 2px rgba(15,76,129,.04);
+    --shadow:0 4px 6px -1px rgba(15,76,129,.06), 0 2px 4px -2px rgba(15,76,129,.04);
+    --shadow-lg:0 10px 15px -3px rgba(15,76,129,.08), 0 4px 6px -4px rgba(15,76,129,.04);
+    --transition:.2s cubic-bezier(.4,0,.2,1);
+    --font-display:"Songti SC","STSong","Source Han Serif SC","SimSun",serif;
+    --font-num:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+    --aurora-1:rgba(56,189,248,.32);
+    --aurora-2:rgba(13,148,136,.28);
+    --aurora-3:rgba(124,58,237,.22);
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;background:transparent;color:var(--ink);font-size:14px;line-height:1.55;-webkit-font-smoothing:antialiased;position:relative;overflow-x:hidden;}
+  body::before{content:"";position:fixed;inset:0;z-index:-2;background:
+    radial-gradient(1100px 620px at 8% -8%, #E6F0FB 0%, transparent 55%),
+    radial-gradient(1000px 720px at 102% -4%, #EAF3FF 0%, transparent 50%),
+    radial-gradient(900px 620px at 48% 118%, #EFFBF5 0%, transparent 55%),
+    linear-gradient(180deg,#F5F9FD 0%, #F2F6FB 100%);}
+  body::after{content:"";position:fixed;inset:0;z-index:-1;opacity:.5;pointer-events:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");}
+
+  /* ===== 顶部导航 ===== */
+  header{background:linear-gradient(135deg,var(--primary-700) 0%,var(--primary) 100%);color:#fff;padding:0;position:sticky;top:0;z-index:100;box-shadow:var(--shadow-lg);}
+  .nav{max-width:1320px;margin:0 auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;}
+  .brand{display:flex;align-items:center;gap:12px;}
+  .brand-icon{width:38px;height:38px;border-radius:10px;background:rgba(255,255,255,.14);backdrop-filter:blur(4px);display:flex;align-items:center;justify-content:center;font-size:20px;}
+  .brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.3px;}
+  .brand p{margin:2px 0 0;font-size:12px;opacity:.82;line-height:1.4;}
+  .nav-status{display:flex;align-items:center;gap:8px;font-size:12px;background:rgba(255,255,255,.1);padding:6px 12px;border-radius:20px;}
+  .nav-status::before{content:"";width:8px;height:8px;border-radius:50%;background:#34D399;box-shadow:0 0 0 3px rgba(52,211,153,.25);}
+
+  /* ===== 布局 ===== */
+  .wrap{max-width:1320px;margin:0 auto;padding:24px;}
+  .grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:20px;}
+  .grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:20px;}
+  .grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+  @media(max-width:1100px){.grid-2,.grid-3{grid-template-columns:1fr;}.grid-4{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:640px){.grid-4{grid-template-columns:1fr;}.nav{flex-direction:column;align-items:flex-start;padding:14px 16px;}}
+
+  /* ===== 卡片 ===== */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:22px;box-shadow:var(--shadow);transition:box-shadow var(--transition);}
+  .panel:hover{box-shadow:var(--shadow-lg);}
+  .panel + .panel{margin-top:20px;}
+  .panel-header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;}
+  .panel-title{display:flex;align-items:center;gap:10px;font-size:16px;font-weight:700;color:var(--ink);margin:0;}
+  .panel-title .num{display:flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:8px;background:var(--primary-50);color:var(--primary);font-size:13px;font-weight:700;}
+  .tag{font-size:11px;font-weight:600;color:var(--primary);background:var(--primary-50);padding:3px 10px;border-radius:20px;border:1px solid var(--primary-100);}
+  .tag.green{color:var(--success);background:var(--success-50);border-color:#CCFBF1;}
+  .tag.warn{color:var(--warning);background:var(--warning-50);border-color:#FEF3C7;}
+  .tag.red{color:var(--danger);background:var(--danger-50);border-color:#FECACA;}
+
+  /* ===== 按钮 ===== */
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;background:var(--primary);color:#fff;border:0;border-radius:var(--radius-sm);padding:9px 16px;font-size:13px;font-weight:600;cursor:pointer;transition:all var(--transition);box-shadow:var(--shadow-sm);}
+  .btn:hover{background:var(--primary-600);transform:translateY(-1px);box-shadow:var(--shadow);}
+  .btn:disabled{opacity:.5;cursor:not-allowed;transform:none;}
+  .btn-ghost{background:#fff;color:var(--primary);border:1px solid var(--primary-100);}
+  .btn-ghost:hover{background:var(--primary-50);}
+  .btn-gold{background:linear-gradient(135deg,#D97706,#F59E0B);color:#fff;border:0;font-weight:700;}
+  .btn-gold:hover{filter:brightness(1.05);}
+  .btn-sm{padding:6px 12px;font-size:12px;}
+  .btn-group{display:flex;gap:8px;flex-wrap:wrap;}
+
+  /* ===== 上传区 ===== */
+  .upload-zone{position:relative;border:2px dashed var(--primary-100);border-radius:var(--radius-lg);padding:32px;text-align:center;background:var(--primary-50);transition:all var(--transition);cursor:pointer;}
+  .upload-zone:hover,.upload-zone.dragover{border-color:var(--primary);background:#E8F2FC;}
+  .upload-zone input[type=file]{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer;}
+  .upload-icon{font-size:40px;margin-bottom:10px;}
+  .upload-title{font-size:16px;font-weight:600;color:var(--ink);margin-bottom:6px;}
+  .upload-desc{font-size:13px;color:var(--sub);}
+  .upload-hint{font-size:12px;color:var(--muted);margin-top:14px;}
+  .file-list{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px;}
+  .file-chip{display:inline-flex;align-items:center;gap:6px;background:#fff;border:1px solid var(--line);border-radius:20px;padding:5px 12px;font-size:12px;color:var(--sub);}
+  .file-chip .x{cursor:pointer;color:var(--muted);font-weight:700;}
+  .file-chip .x:hover{color:var(--danger);}
+
+  /* ===== 状态提示 ===== */
+  .hint{font-size:13px;color:var(--sub);margin-top:12px;padding:10px 14px;border-radius:var(--radius-sm);background:var(--line-light);border-left:3px solid var(--primary);}
+  .hint.ok{background:var(--success-50);border-left-color:var(--success);color:#115E59;}
+  .hint.err{background:var(--danger-50);border-left-color:var(--danger);color:#991B1B;}
+
+  /* ===== 识别卡片 ===== */
+  .recog-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px;margin-top:14px;}
+  .recog-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:14px;transition:all var(--transition);}
+  .recog-card:hover{border-color:var(--primary-100);box-shadow:var(--shadow);}
+  .recog-card.sample{background:linear-gradient(135deg,var(--primary-50),#fff);border-style:dashed;}
+  .recog-card .rf{font-size:13px;font-weight:700;color:var(--ink);margin-bottom:8px;display:flex;align-items:center;gap:6px;word-break:break-all;}
+  .recog-card .rt{font-size:12px;color:var(--sub);margin-bottom:10px;min-height:18px;}
+  .recog-card .rt .status-dot{display:inline-block;width:7px;height:7px;border-radius:50%;margin-right:5px;}
+  .recog-card .rt .status-dot.ok{background:var(--success);}
+  .recog-card .rt .status-dot.warn{background:var(--warning);}
+  .recog-card .rt .status-dot.err{background:var(--danger);}
+  .recog-card select{width:100%;padding:6px 10px;font-size:12px;border:1px solid var(--line);border-radius:var(--radius-sm);background:#fff;color:var(--ink);}
+  .clean-tab{width:100%;border-collapse:separate;border-spacing:0;margin-top:14px;border-radius:var(--radius-sm);overflow:hidden;border:1px solid var(--line);}
+  .clean-tab th,.clean-tab td{padding:10px 12px;font-size:13px;text-align:left;border-bottom:1px solid var(--line);}
+  .clean-tab th{background:var(--line-light);color:var(--sub);font-weight:600;font-size:12px;}
+  .clean-tab tr:last-child td{border-bottom:0;}
+  .clean-tab tr:hover td{background:var(--primary-50);}
+
+  /* ===== Hero 总评区 ===== */
+  .hero{display:grid;grid-template-columns:220px 1fr 360px;gap:28px;align-items:center;}
+  @media(max-width:1100px){.hero{grid-template-columns:1fr;}.score-wrap{margin:0 auto;}.radar-box{max-width:480px;margin:0 auto;width:100%;}}
+  .score-wrap{position:relative;width:200px;height:200px;flex:0 0 200px;margin:0 auto;}
+  .score-center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;}
+  .score-num{font-size:48px;font-weight:800;color:var(--primary);line-height:1;}
+  .score-gr{font-size:13px;color:var(--sub);margin-top:6px;font-weight:600;}
+  .verdict{background:linear-gradient(135deg,var(--primary-50),#fff);border-left:4px solid var(--primary);border-radius:var(--radius);padding:18px 20px;font-size:14.5px;line-height:1.75;color:var(--ink);}
+  .verdict b{color:var(--primary);}
+  .radar-box{width:100%;min-height:300px;}
+
+  /* ===== KPI 指标卡 ===== */
+  .kpi-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+  @media(max-width:1100px){.kpi-grid{grid-template-columns:repeat(2,1fr);}}
+  @media(max-width:640px){.kpi-grid{grid-template-columns:1fr;}}
+  .kpi-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;position:relative;overflow:hidden;transition:all var(--transition);}
+  .kpi-card::before{content:"";position:absolute;top:0;left:0;right:0;height:3px;background:var(--primary);}
+  .kpi-card:nth-child(2)::before{background:var(--success);}
+  .kpi-card:nth-child(3)::before{background:var(--warning);}
+  .kpi-card:nth-child(4)::before{background:var(--violet);}
+  .kpi-card:hover{transform:translateY(-2px);box-shadow:var(--shadow-lg);}
+  .kpi-card .k{font-size:12px;font-weight:600;color:var(--sub);text-transform:uppercase;letter-spacing:.3px;}
+  .kpi-card .v{font-size:28px;font-weight:800;color:var(--ink);margin:10px 0 4px;line-height:1.2;}
+  .kpi-card .d{font-size:12px;color:var(--sub);}
+  .kpi-card .bench{font-size:11px;color:var(--muted);margin-top:8px;padding-top:8px;border-top:1px dashed var(--line);}
+
+  /* ===== 四类比率 ===== */
+  .ratio-wrap{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  @media(max-width:900px){.ratio-wrap{grid-template-columns:1fr;}}
+  .ratio-group{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:16px;}
+  .ratio-group h4{margin:0 0 14px;font-size:14px;font-weight:700;color:var(--ink);display:flex;align-items:center;gap:8px;}
+  .ratio-group h4 .icon{width:28px;height:28px;border-radius:8px;background:var(--primary-50);display:flex;align-items:center;justify-content:center;font-size:14px;}
+  .ratio-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--line-light);gap:12px;}
+  .ratio-row:last-child{border-bottom:0;}
+  .ratio-info{flex:1;min-width:0;}
+  .ratio-name{font-size:13px;font-weight:600;color:var(--ink);}
+  .ratio-desc{font-size:11px;color:var(--muted);margin-top:2px;}
+  .ratio-value{font-size:15px;font-weight:800;color:var(--primary);white-space:nowrap;}
+  .ratio-bar{flex:0 0 90px;height:6px;background:var(--line-light);border-radius:3px;overflow:hidden;}
+  .ratio-bar > div{height:100%;border-radius:3px;background:var(--primary);transition:width .6s ease;}
+
+  /* ===== 预警卡 ===== */
+  .alert-list{display:grid;gap:10px;}
+  .alert{display:flex;align-items:flex-start;gap:12px;border-radius:var(--radius);padding:14px 16px;border:1px solid transparent;background:#fff;}
+  .alert.green{background:var(--success-50);border-color:#CCFBF1;color:#115E59;}
+  .alert.yellow{background:var(--warning-50);border-color:#FEF3C7;color:#92400E;}
+  .alert.red{background:var(--danger-50);border-color:#FECACA;color:#991B1B;}
+  .alert-icon{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:0 0 28px;}
+  .alert.green .alert-icon{background:#CCFBF1;color:var(--success);}
+  .alert.yellow .alert-icon{background:#FEF3C7;color:var(--warning);}
+  .alert.red .alert-icon{background:#FECACA;color:var(--danger);}
+  .alert-body{flex:1;}
+  .alert-title{font-size:13px;font-weight:700;margin-bottom:3px;}
+  .alert-text{font-size:13px;line-height:1.6;}
+  .recon-hint{margin-top:14px;font-size:12px;color:var(--sub);padding:10px 14px;background:var(--line-light);border-radius:var(--radius-sm);}
+
+  /* ===== 专精驾驶舱 ===== */
+  .supp-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;}
+  @media(max-width:900px){.supp-grid{grid-template-columns:1fr;}}
+  .supp-card{background:#fff;border:1px solid var(--line);border-radius:var(--radius);padding:18px;transition:all var(--transition);}
+  .supp-card:hover{box-shadow:var(--shadow-lg);}
+  .supp-card.empty{background:var(--line-light);border-style:dashed;}
+  .supp-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .supp-title{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:700;color:var(--ink);}
+  .supp-title .icon{width:30px;height:30px;border-radius:9px;background:var(--primary-50);display:flex;align-items:center;justify-content:center;font-size:15px;}
+  .supp-status{font-size:11px;font-weight:600;padding:3px 8px;border-radius:12px;}
+  .supp-status.ok{color:var(--success);background:var(--success-50);}
+  .supp-status.warn{color:var(--warning);background:var(--warning-50);}
+  .supp-status.err{color:var(--danger);background:var(--danger-50);}
+  .supp-status.na{color:var(--muted);background:var(--line-light);}
+  .supp-kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:12px;}
+  .supp-kpi{background:var(--line-light);border-radius:var(--radius-sm);padding:10px;}
+  .supp-kpi .kk{font-size:11px;color:var(--sub);}
+  .supp-kpi .kv{font-size:16px;font-weight:800;margin-top:4px;}
+  .supp-insights{margin:0;padding:0;list-style:none;}
+  .supp-insights li{position:relative;padding-left:16px;font-size:12.5px;line-height:1.7;color:var(--ink);margin-bottom:4px;}
+  .supp-insights li::before{content:"•";position:absolute;left:0;color:var(--primary);font-weight:700;}
+  .supp-insights li.green{color:#115E59;}
+  .supp-insights li.yellow{color:#92400E;}
+  .supp-insights li.red{color:#991B1B;}
+  .supp-bench{font-size:11px;color:var(--sub);margin-top:12px;padding-top:10px;border-top:1px dashed var(--line);}
+  .supp-chart{margin-top:12px;height:150px;}
+
+  /* ===== 设置 ===== */
+  .set-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  @media(max-width:900px){.set-grid{grid-template-columns:1fr;}}
+  .set-item label{display:block;font-size:12px;font-weight:600;color:var(--sub);margin-bottom:6px;}
+  .set-item input,.set-item select{width:100%;padding:8px 10px;border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;color:var(--ink);background:#fff;transition:border-color var(--transition);}
+  .set-item input:focus,.set-item select:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-50);}
+
+  /* ===== 对话 ===== */
+  .chat-box{border:1px solid var(--line);border-radius:var(--radius);background:#fff;overflow:hidden;}
+  .chat-log{max-height:320px;overflow-y:auto;padding:16px;background:var(--line-light);}
+  .chat-input-wrap{display:flex;gap:8px;padding:12px;border-top:1px solid var(--line);background:#fff;}
+  .chat-input-wrap input{flex:1;padding:10px 14px;border:1px solid var(--line);border-radius:var(--radius-sm);font-size:13px;}
+  .chat-input-wrap input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px var(--primary-50);}
+  .msg{background:#fff;border-radius:var(--radius-sm);padding:12px 14px;margin-bottom:10px;font-size:13px;line-height:1.65;box-shadow:var(--shadow-sm);border:1px solid var(--line);}
+  .msg b{color:var(--primary);}
+  .col-body{max-height:140px;overflow:hidden;transition:max-height .2s;margin-top:4px;}
+  .col-btn{margin-top:6px;background:none;border:0;color:var(--primary);cursor:pointer;font-size:12px;padding:0;font-weight:600;}
+  .col-btn:hover{text-decoration:underline;}
+  details{border:1px solid var(--line);border-radius:var(--radius);padding:14px;background:#fff;}
+  summary{cursor:pointer;font-size:13px;font-weight:600;color:var(--primary);list-style:none;}
+  summary::-webkit-details-marker{display:none;}
+  summary::before{content:"▸";display:inline-block;margin-right:8px;transition:transform var(--transition);}
+  details[open] summary::before{transform:rotate(90deg);}
+
+  /* ===== 表格 ===== */
+  table{width:100%;border-collapse:collapse;font-size:13px;}
+  th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);}
+  th{color:var(--sub);font-weight:600;background:var(--line-light);font-size:12px;}
+  tr:hover td{background:var(--primary-50);}
+  .up{color:var(--success);font-weight:600;}
+  .dn{color:var(--danger);font-weight:600;}
+  .eq{color:var(--sub);}
+
+  /* ===== 重算遮罩 ===== */
+  #busy{display:none;position:fixed;inset:0;background:rgba(15,52,97,.35);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(2px);}
+  #busy.show{display:flex;}
+  #busy .box{background:#fff;border-radius:var(--radius);padding:24px 32px;box-shadow:0 20px 40px rgba(0,0,0,.2);display:flex;align-items:center;gap:14px;}
+  .spinner{width:24px;height:24px;border:3px solid var(--primary-100);border-top-color:var(--primary);border-radius:50%;animation:spin .8s linear infinite;}
+  @keyframes spin{to{transform:rotate(360deg);}}
+  #busy .txt{font-size:15px;color:var(--ink);font-weight:700;}
+
+  /* ===== 空状态 ===== */
+  .empty-state{text-align:center;padding:40px 20px;color:var(--muted);}
+  .empty-state .icon{font-size:40px;margin-bottom:12px;opacity:.6;}
+  .empty-state p{margin:0;font-size:13px;}
+
+  canvas{max-height:100%;}
+
+  /* ===== 字体应用 ===== */
+  .brand h1,.panel-title{font-family:var(--font-display);}
+  .score-num,.kpi-card .v,.ratio-value,.alert-title,.grade-badge{font-family:var(--font-num);}
+
+  /* ===== 健康总评 Hero（记忆点：深蓝极光玻璃） ===== */
+  .section--hero{background:transparent;border:0;box-shadow:none;padding:0;}
+  .hero-dark{position:relative;background:linear-gradient(135deg,#0B2A4A 0%,#0F4C81 46%,#13507F 100%);border-radius:var(--radius-lg);padding:34px 38px;color:#fff;overflow:hidden;box-shadow:0 34px 70px -26px rgba(15,76,129,.55);}
+  .hero-dark::before{content:"";position:absolute;inset:-45%;z-index:0;background:
+    radial-gradient(420px 420px at 18% 22%, var(--aurora-1), transparent 60%),
+    radial-gradient(520px 520px at 82% 28%, var(--aurora-2), transparent 60%),
+    radial-gradient(420px 420px at 62% 92%, var(--aurora-3), transparent 60%);
+    filter:blur(18px);animation:aurora 20s ease-in-out infinite alternate;}
+  @keyframes aurora{0%{transform:translate(-3%,-2%) scale(1)}100%{transform:translate(3%,2%) scale(1.08)}}
+  .hero-dark>*{position:relative;z-index:1;}
+  .hero-dark .score-num{color:#fff;text-shadow:0 2px 18px rgba(125,211,252,.45);}
+  .hero-dark .score-gr{color:rgba(255,255,255,.82);}
+  .hero-dark .score-wrap canvas{filter:drop-shadow(0 0 16px rgba(125,211,252,.6));}
+  .hero-dark .verdict{background:rgba(255,255,255,.08);border-left:4px solid rgba(125,211,252,.7);color:#F1F7FF;backdrop-filter:blur(6px);}
+  .hero-dark .verdict b{color:#7DD3FC;}
+  @media(max-width:1100px){.hero-dark{grid-template-columns:1fr;}}
+
+  .grade-badge{display:inline-flex;align-items:center;gap:6px;font-weight:700;font-size:13px;padding:5px 14px;border-radius:20px;color:#06283D;background:linear-gradient(135deg,#7DD3FC,#A7F3D0);box-shadow:0 6px 18px -6px rgba(125,211,252,.6);margin-bottom:12px;}
+
+  /* ===== KPI 强化 ===== */
+  .kpi-card .v{font-family:var(--font-num);}
+  .kpi-card:hover{transform:translateY(-3px);box-shadow:0 22px 44px -16px rgba(15,76,129,.4);}
+  .kpi-card:nth-child(1):hover{box-shadow:0 22px 44px -16px rgba(15,76,129,.45);}
+  .kpi-card:nth-child(2):hover{box-shadow:0 22px 44px -16px rgba(13,148,136,.45);}
+  .kpi-card:nth-child(3):hover{box-shadow:0 22px 44px -16px rgba(217,119,6,.45);}
+  .kpi-card:nth-child(4):hover{box-shadow:0 22px 44px -16px rgba(124,58,237,.45);}
+
+  /* ===== 比率行 hover ===== */
+  .ratio-row{transition:background .2s, padding .2s, box-shadow .2s;}
+  .ratio-row:hover{background:var(--primary-50);border-radius:10px;padding-left:10px;padding-right:10px;box-shadow:inset 0 0 0 1px var(--primary-100);}
+  .ratio-value{font-family:var(--font-num);}
+
+  /* ===== 进场动画 ===== */
+  html.js .panel{opacity:0;transform:translateY(18px);transition:opacity .6s cubic-bezier(.4,0,.2,1), transform .6s cubic-bezier(.4,0,.2,1);}
+  html.js .panel.in-view{opacity:1;transform:none;}
+  html.js .panel:hover{box-shadow:var(--shadow-lg);}
+
+  /* ===== 减弱动效守卫 ===== */
+  @media (prefers-reduced-motion: reduce){
+    *{animation:none!important;transition:none!important;}
+    html.js .panel{opacity:1!important;transform:none!important;}
+  }
+</style>
+</head>
+<body>
+<div id="busy"><div class="box"><div class="spinner"></div><div class="txt" id="busyText">正在重算…</div></div></div>
+
+<header>
+  <div class="nav">
+    <div class="brand">
+      <div class="brand-icon">📊</div>
+      <div>
+        <h1>财务总监智能体 · 上市审核驾驶舱</h1>
+        <p>大健康行业 · 民企拟上市 · 本地计算 · 数据不出本机</p>
+      </div>
+    </div>
+    <div class="nav-status">系统就绪</div>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <!-- 数据接入 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">1</span>数据接入</h2>
+      <span class="tag">主表 + 附表</span>
+    </div>
+    <div class="upload-zone" id="uploadZone">
+      <input type="file" id="fAll" accept=".xlsx,.xls,.csv,.pdf" multiple />
+      <div class="upload-icon">📁</div>
+      <div class="upload-title">点击或拖拽上传财务文件</div>
+      <div class="upload-desc">支持 Excel / CSV / PDF，可一次多选。系统按文件名与表内科目自动识别报表类型。</div>
+      <div class="upload-hint">三大主表必传：资产负债表、利润表、现金流量表；附表可选：应收账款账龄、存货跌价、销售费用、分产品毛利、渠道库存、研发资本化、关联交易、客户供应商集中度。</div>
+      <div class="file-list" id="fileList"></div>
+    </div>
+    <div class="btn-group" style="margin-top:14px;">
+      <button class="btn" onclick="useSample()">使用示例数据（含八附表）</button>
+      <button class="btn btn-ghost" onclick="clearData()">清空重置</button>
+    </div>
+    <div id="allHint"></div>
+  </section>
+
+  <!-- 数据整理 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">2</span>数据整理</h2>
+      <span class="tag green">自动识别 · 可校对</span>
+    </div>
+    <div id="recogCards" class="recog-grid"></div>
+    <div class="hint" id="cleanHint">上传文件后，这里会显示每张表的识别结果与整理摘要。三张主表不齐时将以红字提示，并暂不可分析。</div>
+    <div id="cleanReport"></div>
+    <div class="btn-group" style="margin-top:14px;">
+      <button class="btn btn-ghost" onclick="exportClean()">⬇ 导出标准文件（.xlsx）</button>
+    </div>
+  </section>
+
+  <!-- 健康总评 -->
+  <section class="panel section--hero">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">3</span>财务健康总评</h2>
+      <span class="tag">0–100 分 · 九维风险雷达</span>
+    </div>
+    <div class="hero hero-dark">
+      <div class="score-wrap">
+        <canvas id="scoreRing"></canvas>
+        <div class="score-center"><div class="score-num" id="scoreNum">—</div><div class="score-gr" id="scoreGr">等待数据</div></div>
+      </div>
+      <div class="hero-right">
+        <div class="verdict" id="verdict">上传三大主表或点「使用示例数据」，即可生成财务健康总评与上市审核风险雷达。</div>
+      </div>
+      <div class="radar-box"><canvas id="radarChart"></canvas></div>
+    </div>
+  </section>
+
+  <!-- 重点指标 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">4</span>重点监控指标</h2>
+      <span class="tag green">核心 KPI</span>
+    </div>
+    <div class="kpi-grid" id="focusCards"></div>
+  </section>
+
+  <!-- 四类财务比率 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">5</span>四类财务比率</h2>
+      <span class="tag">行业对标</span>
+    </div>
+    <div class="ratio-wrap" id="ratioWrap">
+      <div class="ratio-group">
+        <h4><span class="icon">🛡️</span>偿债能力</h4>
+        <div id="ratioDebt"></div>
+      </div>
+      <div class="ratio-group">
+        <h4><span class="icon">⚙️</span>营运能力</h4>
+        <div id="ratioOps"></div>
+      </div>
+      <div class="ratio-group">
+        <h4><span class="icon">💰</span>盈利能力</h4>
+        <div id="ratioProfit"></div>
+      </div>
+      <div class="ratio-group">
+        <h4><span class="icon">🚀</span>发展 & 现金流</h4>
+        <div id="ratioGrowth"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- 预警卡 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">6</span>雷区预警卡</h2>
+      <span class="tag red">主线</span>
+    </div>
+    <div class="alert-list" id="alertCards"></div>
+    <div class="recon-hint" id="reconHint"></div>
+  </section>
+
+  <!-- 八大专精驾驶舱 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">7</span>八大专精风险驾驶舱</h2>
+      <span class="tag red">拟上市雷区</span>
+    </div>
+    <div class="supp-grid" id="suppGrid"></div>
+    <div class="btn-group" style="margin-top:18px;">
+      <button class="btn btn-gold" onclick="exportReport()">📄 一键生成《上市审核风险诊断报告》</button>
+      <span style="color:var(--sub);font-size:12px;align-self:center;">报告含总评、九维雷达、八大专精分析、六大审核重点与行动建议，可打印或另存为 PDF。</span>
+    </div>
+  </section>
+
+  <!-- 个性化设置 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">8</span>个性化设置</h2>
+      <span class="tag">阈值调整</span>
+    </div>
+    <div class="set-grid">
+      <div class="set-item"><label>治理类型</label><select id="setGov"><option>民企拟上市</option><option>民营企业</option><option>上市公司</option><option>国有企业</option><option>外企子公司</option></select></div>
+      <div class="set-item"><label>风险偏好</label><select id="setRisk"><option>保守（阈值偏紧）</option><option>中性</option><option>激进</option></select></div>
+      <div class="set-item"><label>报告频率</label><select id="setFreq"><option>月报+异动提醒</option><option>月报</option><option>季报</option><option>仅异动提醒</option></select></div>
+      <div class="set-item"><label>流动比率预警线（黄）</label><input id="setCurY" type="number" step="0.1" value="1.2" /></div>
+      <div class="set-item"><label>资产负债率预警线（黄 %）</label><input id="setDebtY" type="number" step="1" value="60" /></div>
+      <div class="set-item"><label>应收周转天数预警线（黄）</label><input id="setArY" type="number" step="5" value="90" /></div>
+    </div>
+    <div class="btn-group" style="margin-top:16px;">
+      <button class="btn" id="btnAnalyze" onclick="applySettings()">应用设置并分析</button>
+    </div>
+  </section>
+
+  <!-- 对话问答 -->
+  <section class="panel">
+    <div class="panel-header">
+      <h2 class="panel-title"><span class="num">9</span>对话问答</h2>
+      <span class="tag">支持 DeepSeek 大模型追问</span>
+    </div>
+    <details style="margin-bottom:14px;">
+      <summary>DeepSeek 模型配置（点开设置）</summary>
+      <div class="set-grid" style="margin-top:14px;">
+        <div class="set-item" style="grid-column:1 / -1;"><label style="display:flex;align-items:center;gap:8px;font-weight:400;"><input type="checkbox" id="llmOn" /> 启用 DeepSeek 联网追问（仅向 DeepSeek 发送脱敏后的指标数字，不含公司名称）</label></div>
+        <div class="set-item" style="grid-column:1 / -1;"><label>API Key</label><input id="llmKey" type="password" placeholder="sk-..." /></div>
+        <div class="set-item"><label>Base URL</label><input id="llmUrl" value="https://api.deepseek.com" /></div>
+        <div class="set-item"><label>模型</label><input id="llmModel" value="deepseek-chat" /></div>
+        <div class="set-item" style="align-self:end;"><button class="btn" onclick="saveLLM()">保存配置</button></div>
+      </div>
+      <div class="hint" id="llmHint" style="margin-top:12px;"></div>
+    </details>
+    <div id="llmStatus" class="hint" style="margin-bottom:12px;"></div>
+    <div class="chat-box">
+      <div class="chat-log" id="chatLog"></div>
+      <div class="chat-input-wrap">
+        <input id="chatInput" placeholder="例如：推广服务费偏高对上市审核有什么影响？帮我做归因" />
+        <button class="btn" onclick="ask()">提问</button>
+      </div>
+    </div>
+    <p style="font-size:12px;color:var(--muted);margin-top:10px;">未启用 DeepSeek 时为规则问答；启用后支持自由追问、归因解读与战略建议。所有财务数据本地计算，仅指标数字发往 DeepSeek。若浏览器报 CORS 错误，可在 Base URL 填入你自己的代理地址。</p>
+  </section>
+
+</div>
+
+<script src="js/finance.js"></script>
+<script>
+document.documentElement.classList.add('js');
+let currentData = null;
+let currentSupp = null;
+let charts = {};
+
+function destroyChart(id){ if(charts[id]){ charts[id].destroy(); delete charts[id]; } }
+
+// 安全 DOM 访问
+function $(id){ const el = document.getElementById(id); if(!el) console.error('[DOM] 找不到元素 #' + id); return el; }
+function $q(sel){ const el = document.querySelector(sel); if(!el) console.error('[DOM] 找不到元素 ' + sel); return el; }
+function setHtml(elOrId, html){ const el = typeof elOrId === 'string' ? $(elOrId) : elOrId; if(!el){ console.error('[DOM] setHtml 目标为 null:', elOrId); return false; } el.innerHTML = html; return true; }
+function setText(elOrId, text){ const el = typeof elOrId === 'string' ? $(elOrId) : elOrId; if(!el){ console.error('[DOM] setText 目标为 null:', elOrId); return false; } el.textContent = text; return true; }
+
+// 指标解读
+function interpretCell(name, actual, benchObj){
+  if(actual == null || isNaN(actual) || !benchObj || benchObj.v == null) return "—";
+  const bench = benchObj.v, dir = benchObj.dir;
+  const diff = dir === 'up' ? actual - bench : bench - actual;
+  const threshold = Math.abs(bench) * 0.05;
+  let cmp = "持平";
+  if(diff > threshold) cmp = "优于";
+  if(diff < -threshold) cmp = "弱于";
+  const meaning = {
+    "流动比率":"短期偿债能力", "速动比率":"即时偿债能力", "资产负债率":"杠杆水平",
+    "应收账款周转天数":"回款速度", "存货周转率":"存货去化速度",
+    "毛利率":"盈利空间", "净利率":"最终盈利水平", "销售费用率":"销售费用投入强度", "研发费用率":"研发投入强度",
+    "营收增长率":"营收成长性", "净利润增长率":"利润成长性",
+    "利润含金量(经营现金流/净利润)":"利润现金支撑"
+  }[name] || "";
+  if(cmp === "持平") return meaning ? `与基准持平，${meaning}稳定` : "与基准持平";
+  return cmp === "优于" ? `${meaning ? meaning + "优于" : "优于"}基准` : `${meaning ? meaning + "弱于" : "弱于"}基准，建议关注`;
+}
+
+function showBusy(t){ const el=$('busy'); const bt=$('busyText'); if(bt) bt.textContent=t||'正在重算…'; if(el) el.classList.add('show'); }
+function hideBusy(){ const el=$('busy'); if(el) el.classList.remove('show'); }
+
+// 拖拽上传
+const uploadZone = $('uploadZone');
+if(uploadZone){
+  ['dragenter','dragover','dragleave','drop'].forEach(evt=>{
+    uploadZone.addEventListener(evt, (e)=>{ e.preventDefault(); e.stopPropagation(); }, false);
+  });
+  ['dragenter','dragover'].forEach(evt=>{
+    uploadZone.addEventListener(evt, ()=> uploadZone.classList.add('dragover'), false);
+  });
+  ['dragleave','drop'].forEach(evt=>{
+    uploadZone.addEventListener(evt, ()=> uploadZone.classList.remove('dragover'), false);
+  });
+  uploadZone.addEventListener('drop', (e)=>{
+    const dt = e.dataTransfer; if(!dt) return;
+    const files = dt.files;
+    const input = $('fAll'); if(input){ input.files = files; }
+    gatherAll();
+  }, false);
+}
+
+function updateFileList(){
+  const list = $('fileList');
+  if(!list) return;
+  if(!lastFiles.length){ list.innerHTML = ''; return; }
+  list.innerHTML = lastFiles.map((f,i)=>`<span class="file-chip">📄 ${escapeHtml(f.name)}<span class="x" onclick="removeFile(${i})">×</span></span>`).join('');
+}
+function removeFile(idx){
+  lastFiles.splice(idx,1);
+  updateFileList();
+  if(lastFiles.length) recompute();
+  else useSample();
+}
+
+// PDF 读取
+function readPdf(file, cb){
+  const r = new FileReader();
+  r.onload = async (e) => {
+    try {
+      const buf = new Uint8Array(e.target.result);
+      const pdf = await window['pdfjsLib'].getDocument({data: buf}).promise;
+      const lines = [];
+      for(let p = 1; p <= pdf.numPages; p++){
+        const page = await pdf.getPage(p);
+        const tc = await page.getTextContent();
+        const byY = {};
+        tc.items.forEach(it => {
+          const y = Math.round(it.transform[5]);
+          (byY[y] = byY[y] || []).push(it);
+        });
+        Object.keys(byY).map(Number).sort((a,b)=>b-a).forEach(y => {
+          const txt = byY[y].sort((a,b)=>a.transform[4]-b.transform[4]).map(it => it.str).join(' ').replace(/\s+/g,' ').trim();
+          if(txt) lines.push(txt);
+        });
+      }
+      const rows = lines.map(l => l.split(/\s+/).filter(Boolean));
+      cb(rows);
+    } catch(err){
+      console.error(err);
+      alert('PDF 解析失败：' + err.message + '。本工具仅支持「文本型 PDF」（由 Excel/WPS 另存为、含文字层），扫描件/图片型请先用「导出为 Excel」再上传。');
+      cb([]);
+    }
+  };
+  r.readAsArrayBuffer(file);
+}
+function readBook(file, cb){
+  const name = file.name.toLowerCase();
+  const finish = (sheets) => cb(sheets);
+  if(name.endsWith('.xlsx') || name.endsWith('.xls')){
+    const r = new FileReader();
+    r.onload = e => {
+      try { const wb = XLSX.read(e.target.result, {type:'array'}); const sheets = wb.SheetNames.map(n => XLSX.utils.sheet_to_json(wb.Sheets[n], {header:1})); finish(sheets); }
+      catch(err){ finish([]); }
+    };
+    r.readAsArrayBuffer(file);
+  } else if(name.endsWith('.pdf')){
+    readPdf(file, rows => finish([rows]));
+  } else {
+    const r = new FileReader();
+    r.onload = e => finish([ e.target.result.split(/\r?\n/).map(l => l.split(",")) ]);
+    r.readAsText(file);
+  }
+}
+
+function detectStatementType(rows){
+  const text = rows.slice(0,80).map(r => String(r[0] || '')).join('|').replace(/\s/g, '');
+  const allText = rows.slice(0,80).flat().map(c => String(c || '')).join('|').replace(/\s/g, '');
+  if(/营业收入|营业总收入|主营业务收入/.test(text) && /营业成本|销售费用|管理费用|利润总额|净利润|营业总成本|投资收益/.test(allText)) return 'income';
+  if(/经营活动(产生)?的?现金流量净额|经营活动现金(流入|流出)小计|销售商品提供劳务收到的现金/.test(allText) && /投资活动|筹资活动|现金及现金等价物/.test(allText)) return 'cashflow';
+  if(/资产总计|资产合计|资产总额/.test(text) && /负债合计|负债总计|负债总额|所有者权益|股东权益|净资产|负债及所有者权益/.test(allText) && /货币资金|应收账款|存货|流动资产|固定资产|流动负债|非流动资产/.test(text)) return 'balance';
+  return null;
+}
+
+const MAIN_TYPES = ['balance','income','cashflow'];
+const SUPP_TYPES = ['arAge','inv','sell','gm','channel','rd','related','concent'];
+const ALL_TYPES  = MAIN_TYPES.concat(SUPP_TYPES);
+const TYPE_NAMES = {
+  balance:'资产负债表', income:'利润表', cashflow:'现金流量表',
+  arAge:'应收账款账龄分析', inv:'存货跌价与效期', sell:'销售费用明细', gm:'分产品毛利',
+  channel:'渠道库存与压货', rd:'研发支出明细', related:'关联交易', concent:'客户供应商集中度'
+};
+
+function autoType(sh, fileName){
+  const fn = (fileName || '').toLowerCase();
+  if(fn.includes('资产负债表')) return { type:'balance', parsed:null };
+  if(fn.includes('利润表')) return { type:'income', parsed:null };
+  if(fn.includes('现金流量表') || fn.includes('现金流')) return { type:'cashflow', parsed:null };
+  const p = window.FinAgent.parseAppendixRows(sh);
+  if(p) return { type:p.type, parsed:p };
+  const t = detectStatementType(sh);
+  if(t) return { type:t, parsed:null };
+  return null;
+}
+
+let lastFiles = [];
+let overrides = {};
+let lastRecog = null;
+
+function gatherAll(){
+  const files = document.getElementById('fAll').files;
+  if(files.length === 0){ useSample(); return; }
+  lastFiles = []; overrides = {};
+  showBusy('正在识别文件…');
+  let pending = files.length;
+  for(const file of files){
+    const fname = file.name;
+    readBook(file, (sheets) => {
+      lastFiles.push({ name: fname, sheets });
+      if(--pending === 0){
+        try { recompute(); }
+        catch(e){ console.error(e); }
+        finally { hideBusy(); }
+      }
+    });
+  }
+}
+
+function recompute(){
+  const out = { balance:null, income:null, cashflow:null };
+  const supp = {};
+  const recog = [];
+  for(const f of lastFiles){
+    const forced = overrides[f.name] || '';
+    const fileTypes = [];
+    let pushedNote = '';
+    for(const sh of f.sheets){
+      let t = forced, parsed = null;
+      if(!t){ const a = autoType(sh, f.name); if(a){ t = a.type; parsed = a.parsed; } }
+      if(!t) continue;
+      if(MAIN_TYPES.includes(t)){
+        if(!out[t]){ out[t] = window.FinAgent.parseSheetRows(sh); fileTypes.push(TYPE_NAMES[t] + '（主表）'); }
+      } else if(SUPP_TYPES.includes(t)){
+        if(!supp[t]){
+          const p = parsed || window.FinAgent.parseAppendixRows(sh);
+          if(p){ supp[t] = { headers:p.headers, rows:p.rows }; fileTypes.push(TYPE_NAMES[t]); }
+        }
+      }
+    }
+    if(f.name.toLowerCase().endsWith('.pdf') && fileTypes.length) pushedNote = 'PDF 为文本识别，关键数字请核对';
+    else if(!fileTypes.length) pushedNote = '未识别为已知报表（可能表头不匹配或为空表）';
+    recog.push({ file:f.name, types:fileTypes, note:pushedNote });
+  }
+
+  const miss = [];
+  if(!out.balance) miss.push('资产负债表');
+  if(!out.income)  miss.push('利润表');
+  if(!out.cashflow) miss.push('现金流量表');
+  const allMain = out.balance && out.income && out.cashflow;
+
+  lastRecog = { out, supp, recog, miss, isSample:false };
+  currentData = allMain ? out : null;
+  currentSupp = Object.keys(supp).length ? supp : null;
+
+  renderRecognition(recog, miss, Object.keys(supp));
+  updateFileList();
+
+  if(miss.length){
+    setHtml('allHint', '⚠️ 三张主表不齐：' + miss.join('、') + ' 未识别到，暂不可分析。请补充含对应科目的文件（如含「应收账款 / 资产总计」的为资产负债表）。');
+    const ah = $('allHint'); if(ah){ ah.className = 'hint err'; }
+    setAnalysisEnabled(false);
+    clearResults();
+    return;
+  }
+  const suppTxt = Object.keys(supp).length ? ' ＋ 附表：' + Object.keys(supp).map(k=>TYPE_NAMES[k]).join('、') : '';
+  setText('allHint', '✓ 已识别并接入：三大主表' + suppTxt + '。可在上方校对识别结果，或导出标准文件。');
+  const ah2 = $('allHint'); if(ah2){ ah2.className = 'hint ok'; }
+  setAnalysisEnabled(true);
+  showBusy('正在重算…');
+  setTimeout(() => {
+    try { render(out, Object.keys(supp).length ? supp : null); }
+    catch(e){
+      console.error('[render] 渲染异常:', e);
+      const msg = '<b style="color:#DC2626">渲染出错</b>：' + escapeHtml(e.message) + '。多为表头不匹配、DOM 元素缺失或图表库未加载；请打开浏览器控制台（F12）查看详细日志。';
+      setHtml('verdict', msg);
+    }
+    finally { hideBusy(); }
+  }, 20);
+}
+
+function renderRecognition(recog, miss, suppKeys){
+  const cardBox = $('recogCards');
+  const cleanHint = $('cleanHint');
+  if(cleanHint) cleanHint.style.display = recog.length ? 'none' : 'block';
+  if(!cardBox){ console.error('[renderRecognition] 找不到 #recogCards'); return; }
+  if(!recog.length){ cardBox.innerHTML = ''; return; }
+  cardBox.innerHTML = recog.map((r, idx) => {
+    const cur = overrides[lastFiles[idx].name] || '';
+    const sel = '<select onchange="onRecogChange(' + idx + ', this.value)">' +
+      '<option value="">（自动识别）</option>' +
+      ALL_TYPES.map(t => '<option value="' + t + '"' + (cur===t?' selected':'') + '>' + TYPE_NAMES[t] + '</option>').join('') +
+      '</select>';
+    let statusDot = 'err', statusText = '未识别';
+    if(r.types.length){ statusDot = r.note ? 'warn' : 'ok'; statusText = r.types.join('、'); }
+    return '<div class="recog-card"><div class="rf">📄 ' + escapeHtml(r.file) + '</div>' +
+      '<div class="rt"><span class="status-dot ' + statusDot + '"></span>识别为：' + statusText + '</div>' +
+      '<div class="ro">校对：' + sel + '</div></div>';
+  }).join('');
+
+  const rep = $('cleanReport');
+  if(!rep){ console.error('[renderRecognition] 找不到 #cleanReport'); return; }
+  if(recog.length){
+    const rows = recog.map(r => {
+      const bad = !r.types.length;
+      return '<tr' + (bad?' style="color:var(--danger)"':'') + '><td>' + escapeHtml(r.file) + '</td><td>' + (r.types.join('、')||'—') + '</td><td>' + (r.note||'正常') + '</td></tr>';
+    }).join('');
+    rep.innerHTML = '<table class="clean-tab"><thead><tr><th>文件</th><th>识别类型</th><th>整理状态</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      (miss.length ? '<div class="hint err">缺少主表：' + miss.join('、') + '（三张主表必须齐全方可分析）</div>' : '<div class="hint ok">已整理为系统标准格式，可一键导出留底。</div>');
+  } else rep.innerHTML = '';
+}
+
+function onRecogChange(idx, val){
+  const f = lastFiles[idx];
+  if(!f) return;
+  overrides[f.name] = val || '';
+  recompute();
+}
+
+function exportClean(){
+  if(!lastRecog || !lastRecog.out.balance || !lastRecog.out.income || !lastRecog.out.cashflow){
+    alert('请先上传并成功识别三大主表，再导出标准文件。');
+    return;
+  }
+  const wb = XLSX.utils.book_new();
+  const addMain = (sheetName, key, h1, h2, f1, f2) => {
+    const rows = lastRecog.out[key] || [];
+    const aoa = [['科目', h1, h2]].concat(rows.map(r => [r.item, r[f1], r[f2] != null ? r[f2] : '']));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), sheetName);
+  };
+  addMain('资产负债表','balance','期末余额','期初余额','end','start');
+  addMain('利润表','income','本期金额','上期金额','cur','prev');
+  addMain('现金流量表','cashflow','本期金额','上期金额','cur','prev');
+  const supp = lastRecog.supp || {};
+  for(const k of Object.keys(supp)){
+    const s = supp[k];
+    const aoa = [s.headers].concat(s.rows.map(r => s.headers.map((_,i) => r[i] != null ? r[i] : '')));
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), TYPE_NAMES[k] || k);
+  }
+  XLSX.writeFile(wb, '财务数据标准文件_' + new Date().toISOString().slice(0,10) + '.xlsx');
+}
+
+function setAnalysisEnabled(on){
+  const b = document.getElementById('btnAnalyze');
+  if(b){ b.disabled = !on; b.style.opacity = on ? '1' : '0.5'; }
+}
+
+function useSample(){
+  currentSupp = JSON.parse(JSON.stringify(window.FinAgent.SUPP_SAMPLE));
+  currentData = window.FinAgent.SAMPLE;
+  lastFiles = []; overrides = {};
+  lastRecog = { out: currentData, supp: currentSupp, recog:null, miss:[], isSample:true };
+  renderSampleRecog();
+  const ah = $('allHint');
+  setText('allHint', '✓ 已载入内置示例（三大主表 ＋ 八张专项附表）。上传你的文件即可替换。');
+  if(ah) ah.className = 'hint ok';
+  setAnalysisEnabled(true);
+  updateFileList();
+  render(currentData, currentSupp);
+}
+function renderSampleRecog(){
+  const ch = $('cleanHint'); if(ch) ch.style.display = 'none';
+  setHtml('recogCards', '<div class="recog-card sample"><div class="rf">📦 内置示例数据包</div><div class="rt"><span class="status-dot ok"></span>识别为：资产负债表 / 利润表 / 现金流量表 ＋ 8 张专项附表</div><div class="ro">上传你的文件即可替换为真实数据。</div></div>');
+  setHtml('cleanReport', '');
+}
+function clearData(){
+  lastFiles = []; overrides = {}; lastRecog = null;
+  currentData = null; currentSupp = null;
+  ['focusCards','ratioDebt','ratioOps','ratioProfit','ratioGrowth','alertCards','suppGrid','reconHint'].forEach(id=>{ const el=$(id); if(el) el.innerHTML=''; });
+  const ah = $('allHint'); if(ah){ ah.className = 'hint'; ah.textContent = ''; }
+  setHtml('recogCards', '');
+  setHtml('cleanReport', '');
+  const ch = $('cleanHint'); if(ch) ch.style.display = 'block';
+  destroyChart('radarChart'); destroyChart('scoreRing');
+  useSample();
+}
+function clearResults(){
+  ['focusCards','ratioDebt','ratioOps','ratioProfit','ratioGrowth','alertCards','suppGrid','reconHint'].forEach(id=>{ const el=$(id); if(el) el.innerHTML=''; });
+  setText('verdict', '三张主表不齐，暂无法生成分析。请补充上传后重试。');
+  destroyChart('radarChart'); destroyChart('scoreRing');
+}
+
+function getThresholds(){
+  return {
+    currentRatioRed: parseFloat(document.getElementById('setCurY').value)*0.83,
+    currentRatioYellow: parseFloat(document.getElementById('setCurY').value),
+    debtRatioRed: (parseFloat(document.getElementById('setDebtY').value)+10)/100,
+    debtRatioYellow: parseFloat(document.getElementById('setDebtY').value)/100,
+    arDaysRed: parseFloat(document.getElementById('setArY').value)+30,
+    arDaysYellow: parseFloat(document.getElementById('setArY').value),
+    grossDropRed: 0.10, grossDropYellow: 0.05,
+    sellExpenseRed: 0.45, sellExpenseYellow: 0.35,
+    cashQualityRed: 0.5, cashQualityYellow: 0.8
+  };
+}
+
+function render(data, supp){
+  currentData = data;
+  if(supp) currentSupp = supp;
+  const F = window.FinAgent;
+  const m = F.computeMetrics(data);
+  const th = getThresholds();
+  const alerts = F.evaluateAlerts(m, th);
+  const recon = F.checkReconciliation(data);
+  const suppA = F.analyzeSupp(data, currentSupp);
+  const dims = F.buildRadar(m, suppA);
+  const health = F.computeHealthScore(dims);
+
+  state = { data, m, alerts, recon, suppA, dims, health };
+
+  // 重点指标卡
+  const cards = [
+    {k:"应收账款周转天数", v: m.arDays!=null?m.arDays.toFixed(0)+" 天":"—", d:"同比参考 90 天内", bench:"行业基准 75天"},
+    {k:"综合毛利率", v: F.pct(m.grossMargin), d: m.grossDrop!=null?("同比 "+(m.grossDrop*100).toFixed(1)+"pct"):"", bench:"行业基准 55%"},
+    {k:"经营现金流净额", v: (F.getVal(data.cashflow,"经营活动现金流量净额","cur")??0).toLocaleString(), d:"利润含金量 "+ (m.cashQuality!=null?m.cashQuality.toFixed(2):"—"), bench:"行业基准 含金量≈1.0"},
+    {k:"渠道库存(预收款项)", v: (m.advance??0).toLocaleString(), d:"同比 "+(m.advanceGrowth!=null?(m.advanceGrowth*100).toFixed(1)+"%":"—"), bench:"—"}
+  ];
+  setHtml('focusCards', cards.map(c=>`<div class="kpi-card"><div class="k">${c.k}</div><div class="v">${c.v}</div><div class="d">${c.d}</div>${c.bench!=="—"?`<div class="bench">行业基准 ${c.bench}</div>`:""}</div>`).join(''));
+
+  // 四类比率分组渲染
+  const B = window.FinAgent.BENCHMARKS;
+  const ratioData = [
+    {id:'ratioDebt', title:'偿债能力', icon:'🛡️', rows:[
+      ["流动比率", m.currentRatio, "currentRatio", m.currentRatio?.toFixed(2)],
+      ["速动比率", m.quickRatio, "quickRatio", m.quickRatio?.toFixed(2)],
+      ["资产负债率", m.debtRatio, "debtRatio", m.debtRatio!=null?F.pct(m.debtRatio):"—"]
+    ]},
+    {id:'ratioOps', title:'营运能力', icon:'⚙️', rows:[
+      ["应收账款周转天数", m.arDays, "arDays", m.arDays!=null?m.arDays.toFixed(0)+" 天":"—"],
+      ["存货周转率", m.invTurnover, "invTurnover", m.invTurnover?.toFixed(2)]
+    ]},
+    {id:'ratioProfit', title:'盈利能力', icon:'💰', rows:[
+      ["毛利率", m.grossMargin, "grossMargin", m.grossMargin!=null?F.pct(m.grossMargin):"—"],
+      ["净利率", m.netMargin, "netMargin", m.netMargin!=null?F.pct(m.netMargin):"—"],
+      ["销售费用率", m.sellExpenseRate, "sellExpenseRate", m.sellExpenseRate!=null?F.pct(m.sellExpenseRate):"—"],
+      ["研发费用率", m.rdRate, "rdRate", m.rdRate!=null?F.pct(m.rdRate):"—"]
+    ]},
+    {id:'ratioGrowth', title:'发展 & 现金流', icon:'🚀', rows:[
+      ["营收增长率", m.revGrowth, "revGrowth", m.revGrowth!=null?F.pct(m.revGrowth):"—"],
+      ["净利润增长率", m.netGrowth, "netGrowth", m.netGrowth!=null?F.pct(m.netGrowth):"—"],
+      ["利润含金量", m.cashQuality, "cashQuality", m.cashQuality?.toFixed(2)]
+    ]}
+  ];
+  const benchCell = (key, actual) => {
+    const b = B[key]; if(!b) return "—";
+    if(actual == null || isNaN(actual)) return b.label;
+    const better = b.dir === 'up' ? actual >= b.v : actual <= b.v;
+    const worse = b.dir === 'up' ? actual < b.v : actual > b.v;
+    const cls = better ? 'up' : worse ? 'dn' : 'eq';
+    const ar = better ? '▲' : worse ? '▼' : '＝';
+    return `<span class="${cls}">${ar} ${b.label}</span>`;
+  };
+  const ratioBar = (key, actual)=>{
+    const b = B[key]; if(!b || actual == null || isNaN(actual)) return '';
+    let pct = Math.min(100, Math.max(0, (actual / (b.v * 1.5)) * 100));
+    if(b.dir === 'down') pct = Math.min(100, Math.max(0, ((b.v * 1.5 - actual) / (b.v * 1.5)) * 100));
+    let color = 'var(--primary)';
+    const better = b.dir === 'up' ? actual >= b.v : actual <= b.v;
+    const worse = b.dir === 'up' ? actual < b.v : actual > b.v;
+    if(better) color = 'var(--success)';
+    if(worse) color = 'var(--danger)';
+    return `<div class="ratio-bar"><div style="width:${pct}%;background:${color};"></div></div>`;
+  };
+  ratioData.forEach(g=>{
+    const el = $(g.id); if(!el) return;
+    el.innerHTML = g.rows.map(r=>`<div class="ratio-row">
+      <div class="ratio-info"><div class="ratio-name">${r[0]}</div><div class="ratio-desc">${interpretCell(r[0], r[1], B[r[2]])}</div></div>
+      <div class="ratio-value">${r[3]}</div>
+      ${ratioBar(r[2], r[1])}
+      <div style="font-size:12px;color:var(--sub);min-width:70px;text-align:right;">${benchCell(r[2], r[1])}</div>
+    </div>`).join('');
+  });
+
+  // 预警卡
+  setHtml('alertCards', alerts.map(a=>{
+    const cls = a.level==='blue'?'green':a.level==='yellow'?'yellow':'red';
+    const icon = a.level==='blue'?'✓':a.level==='yellow'?'!':'✕';
+    const label = a.level==='blue'?'正常':a.level==='yellow'?'关注':'预警';
+    return `<div class="alert ${cls}"><div class="alert-icon">${icon}</div><div class="alert-body"><div class="alert-title">${label} · ${a.name}</div><div class="alert-text">${a.msg}</div></div></div>`;
+  }).join(''));
+  setHtml('reconHint', "勾稽校验：" + recon.map(r=>`<span class="lv-${r.level}">${r.msg}</span>`).join(" ｜ "));
+
+  // 健康总评 + 雷达
+  renderScore(health);
+  renderRadar(dims);
+
+  // 八大专精驾驶舱
+  renderSupp(suppA);
+
+  // 数字滚动动画（分数、KPI、四类比率）
+  try {
+    document.querySelectorAll('#focusCards .kpi-card .v').forEach(el => animateNumber(el, el.textContent));
+    document.querySelectorAll('#ratioDebt .ratio-value, #ratioOps .ratio-value, #ratioProfit .ratio-value, #ratioGrowth .ratio-value').forEach(el => animateNumber(el, el.textContent));
+  } catch(e){ console.error('[render] 数字动画异常:', e); }
+}
+
+let state = null;
+
+function renderScore(health){
+  if(!health || health.score == null){ console.error('[renderScore] health 无效', health); return; }
+  animateNumber($('scoreNum'), String(health.score));
+  setText('scoreGr', "分 · " + health.grade);
+  setHtml('verdict', '<span class="grade-badge">健康等级 · ' + health.grade + '</span><b>' + health.score + ' 分</b> · ' + health.verdict);
+  destroyChart('scoreRing');
+  const ctx = $('scoreRing');
+  if(!ctx){ console.error('[renderScore] 找不到 canvas #scoreRing'); return; }
+  const color = health.score>=75? "#0D9488" : health.score>=60? "#D97706" : "#DC2626";
+  try {
+    charts['scoreRing'] = new Chart(ctx,{
+      type:'doughnut',
+      data:{ datasets:[{ data:[health.score, 100-health.score], backgroundColor:[color,'#F1F5F9'], borderWidth:0 }]},
+      options:{ cutout:'76%', responsive:true, plugins:{legend:{display:false}, tooltip:{enabled:false}} }
+    });
+  } catch(e) { console.error('[renderScore] 分数环图表渲染失败:', e); }
+}
+
+function renderRadar(dims){
+  if(!dims || !dims.length){ console.error('[renderRadar] dims 无效', dims); return; }
+  destroyChart('radarChart');
+  const ctx = $('radarChart');
+  if(!ctx){ console.error('[renderRadar] 找不到 canvas #radarChart'); return; }
+  try {
+    charts['radarChart'] = new Chart(ctx,{
+      type:'radar',
+      data:{ labels: dims.map(d=>d.name), datasets:[{ label:'风险评分', data: dims.map(d=>d.v), backgroundColor:'rgba(125,211,252,.18)', borderColor:'#7DD3FC', pointBackgroundColor:'#7DD3FC', pointRadius:3 }]},
+      options:{ responsive:true, maintainAspectRatio:false, scales:{ r:{ min:0, max:100, ticks:{ stepSize:20, backdropColor:'transparent', color:'#CBD5E1' }, grid:{color:'rgba(255,255,255,.18)'}, angleLines:{color:'rgba(255,255,255,.25)'}, pointLabels:{font:{size:11}, color:'#E2E8F0'} } }, plugins:{legend:{display:false}} }
+    });
+  } catch(e) { console.error('[renderRadar] 雷达图渲染失败:', e); }
+}
+
+function renderSupp(suppA){
+  const F = window.FinAgent;
+  const grid = $('suppGrid');
+  if(!grid){ console.error('[renderSupp] 找不到 #suppGrid'); return; }
+  grid.innerHTML = "";
+  F.SUPP_META.forEach(meta=>{
+    const a = suppA[meta.key];
+    if(!a || !a.ready){
+      grid.insertAdjacentHTML('beforeend', `<div class="supp-card empty"><div class="supp-head"><div class="supp-title"><span class="icon">${meta.icon}</span>${meta.title}</div><span class="supp-status na">未接入</span></div><p style="font-size:13px;color:var(--sub);margin:0;">上传对应 Excel/CSV 即可生成专项分析。</p></div>`);
+      return;
+    }
+    const kpis = (a.kpis||[]).map(k=>`<div class="supp-kpi"><div class="kk">${k.k}</div><div class="kv lv-${k.level}">${k.v}</div></div>`).join('');
+    const ins = (a.insights||[]).map(i=>`<li class="${i.level}">${i.text}</li>`).join('');
+    const benchTxt = F.SUPP_BENCH[meta.key];
+    const benchHtml = benchTxt ? `<div class="supp-bench">📐 行业基准：${benchTxt}</div>` : '';
+    const id = 'chart-'+meta.key;
+    const hasWarn = (a.insights||[]).some(i=>i.level==='red');
+    const hasYellow = (a.insights||[]).some(i=>i.level==='yellow');
+    const statusClass = hasWarn ? 'err' : hasYellow ? 'warn' : 'ok';
+    const statusText = hasWarn ? '预警' : hasYellow ? '关注' : '正常';
+    grid.insertAdjacentHTML('beforeend', `<div class="supp-card"><div class="supp-head"><div class="supp-title"><span class="icon">${meta.icon}</span>${a.title}</div><span class="supp-status ${statusClass}">${statusText}</span></div><div class="supp-kpis">${kpis}</div><ul class="supp-insights">${ins}</ul>${benchHtml}<div class="supp-chart"><canvas id="${id}"></canvas></div></div>`);
+    drawSuppChart(id, a.chart);
+  });
+}
+
+function drawSuppChart(id, chart){
+  if(!chart) return;
+  const ctx = $(id);
+  if(!ctx){ console.error('[drawSuppChart] 找不到 canvas #' + id); return; }
+  const colors = ['#0F4C81','#378ADD','#0D9488','#D97706','#DC2626','#7C3AED'];
+  let cfg;
+  if(chart.type==='doughnut'){
+    cfg = { type:'doughnut', data:{ labels:chart.labels, datasets:[{ data:chart.data, backgroundColor:colors, borderWidth:1, borderColor:'#fff' }]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{position:'right', labels:{font:{size:10}, boxWidth:10}}} } };
+  } else {
+    cfg = { type:'bar', data:{ labels:chart.labels, datasets:[{ data:chart.data, backgroundColor:colors[0], borderRadius:4 }]}, options:{ responsive:true, maintainAspectRatio:false, plugins:{legend:{display:false}}, scales:{ x:{ticks:{font:{size:10}, maxRotation:30, minRotation:0}}, y:{beginAtZero:true} } } };
+  }
+  try {
+    charts[id] = new Chart(ctx, cfg);
+  } catch(e) { console.error('[drawSuppChart] 图表渲染失败 #' + id + ':', e); }
+}
+
+// 上传框变更
+$('fAll').addEventListener('change', gatherAll);
+
+function applySettings(){
+  if(!currentData){ alert('请先上传并成功识别三大主表。'); return; }
+  showBusy('正在重算…');
+  setTimeout(()=>{
+    try { render(currentData, currentSupp); }
+    catch(e){
+      console.error('[applySettings] 渲染异常:', e);
+      setHtml('verdict', '<b style="color:#DC2626">渲染出错</b>：' + escapeHtml(e.message) + '。请把这句错误发我。');
+    } finally { hideBusy(); }
+  }, 20);
+}
+
+function exportReport(){
+  if(!state){ alert("请先载入数据（点「使用示例数据」或上传报表）。"); return; }
+  const F = window.FinAgent;
+  const html = F.generateReport(state.data, state.m, state.alerts, state.recon, state.suppA, state.dims, state.health);
+  const blob = new Blob([html], {type:'text/html;charset=utf-8'});
+  const url = URL.createObjectURL(blob);
+  const w = window.open(url, '_blank');
+  if(!w){ alert("浏览器拦截了新窗口，请允许弹出窗口后再次点击。"); }
+}
+
+// DeepSeek 问答
+function escapeHtml(s){ return String(s).replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function addChat(prefixHtml, bodyText){
+  const log=document.getElementById("chatLog");
+  const safe = bodyText==null ? "" : String(bodyText);
+  if(safe.length > 500){
+    const id = "col" + Math.random().toString(36).slice(2,8);
+    log.insertAdjacentHTML("beforeend", `<div class="msg">${prefixHtml}<div class="col-body" id="${id}">${escapeHtml(safe).replace(/\n/g,"<br>")}</div><button class="col-btn" onclick="toggleCol('${id}',this)">展开全文 ▾</button></div>`);
+  } else {
+    log.insertAdjacentHTML("beforeend", `<div class="msg">${prefixHtml}${escapeHtml(safe).replace(/\n/g,"<br>")}</div>`);
+  }
+  log.scrollTop = log.scrollHeight;
+}
+function toggleCol(id, btn){
+  const el = document.getElementById(id);
+  if(!el) return;
+  if(el.style.maxHeight && el.style.maxHeight !== "none"){ el.style.maxHeight = "none"; btn.textContent = "收起 ▴"; }
+  else { el.style.maxHeight = "140px"; btn.textContent = "展开全文 ▾"; }
+}
+function loadLLMConfig(){ try{ return JSON.parse(localStorage.getItem("fin_llm")||"{}"); }catch(e){ return {}; } }
+function saveLLMConfig(c){ try{ localStorage.setItem("fin_llm", JSON.stringify(c)); }catch(e){} }
+function saveLLM(){
+  const cfg={ enabled:document.getElementById("llmOn").checked, apiKey:document.getElementById("llmKey").value.trim(), baseUrl:document.getElementById("llmUrl").value.trim(), model:document.getElementById("llmModel").value.trim()||"deepseek-chat" };
+  saveLLMConfig(cfg);
+  setText("llmHint", "已保存（仅存于本机浏览器，不会上传）。");
+  refreshLLMStatus();
+}
+function refreshLLMStatus(){
+  const el=document.getElementById("llmStatus");
+  if(!el) return;
+  const enabled=document.getElementById("llmOn").checked;
+  const key=document.getElementById("llmKey").value.trim();
+  if(enabled && key){
+    el.className='hint ok'; el.innerHTML='<b>● DeepSeek 已启用</b>：当前提问将调用大模型做自由追问与归因。';
+  } else {
+    el.className='hint'; el.innerHTML='<b>○ DeepSeek 未启用</b>：当前为规则问答。在上方配置中勾选「启用」并填入 API Key 即可升级。';
+  }
+}
+function ruleAnswer(q, data, supp){
+  const F=window.FinAgent; const m=F.computeMetrics(data);
+  if(q.includes("毛利")) return "综合毛利率为 "+F.pct(m.grossMargin)+(m.grossDrop!=null?"，同比变动 "+(m.grossDrop*100).toFixed(1)+" 个百分点。":"。")+(m.grossDrop<0?"拟上市审核对毛利率稳定性较敏感，建议排查成本结构与收入确认。":"水平较为稳定。");
+  if(q.includes("应收")) return "应收账款周转天数为 "+(m.arDays!=null?m.arDays.toFixed(0):"—")+" 天。保健品经销商模式下，建议同步关注渠道库存与终端动销，防范压货虚增收入。";
+  if(q.includes("现金流")||q.includes("利润含金量")) return "经营现金流净额 "+((F.getVal(data.cashflow,"经营活动现金流量净额","cur"))??0).toLocaleString()+"，利润含金量（经营现金流/净利润）为 "+(m.cashQuality!=null?m.cashQuality.toFixed(2):"—")+"。保守风格下，该比值低于 0.8 即需警惕账面利润缺现金支撑。";
+  if(q.includes("销售费")||q.includes("推广")||q.includes("费用")) return "销售费用率为 "+F.pct(m.sellExpenseRate)+"。保健品行业销售费用率普遍偏高，拟上市审核将其列为合规重点（反商业贿赂、广告法），建议同步核查推广服务费真实性与审批链。";
+  if(q.includes("研发")||q.includes("资本化")) return "研发费用率 "+F.pct(m.rdRate)+"。资本化率偏高会被追问利润含水量，建议逐项目论证资本化五条件。";
+  if(q.includes("渠道")||q.includes("压货")) return "渠道库存（预收款项）"+(m.advance??0).toLocaleString()+" 万。经销商动销率偏低时存在压货虚增收入嫌疑，建议比对终端实销。";
+  if(q.includes("关联")) return "关联交易需论证公允性与独立性，关联推广服务重点关注是否构成利益输送。";
+  if(q.includes("集中")) return "前五大客户与前三大供应商集中度是上市审核问询高频项，建议披露并评估依赖风险。";
+  return "我暂时只覆盖核心指标的规则问答。如需自由追问与归因，请在上方「DeepSeek 模型配置」中填入 API Key 并启用。";
+}
+async function ask(){
+  const q=document.getElementById("chatInput").value.trim();
+  if(!q) return;
+  const F=window.FinAgent;
+  const data=currentData||F.SAMPLE;
+  const supp=currentSupp||F.SUPP_SAMPLE;
+  const log=document.getElementById("chatLog");
+  addChat("<b>你：</b>", q);
+  const enabled = document.getElementById("llmOn").checked;
+  const apiKey = document.getElementById("llmKey").value.trim();
+  const baseUrl = document.getElementById("llmUrl").value.trim() || "https://api.deepseek.com";
+  const model = document.getElementById("llmModel").value.trim() || "deepseek-chat";
+  const cfg = { enabled, apiKey, baseUrl, model };
+
+  if(enabled && apiKey){
+    const ph=document.createElement("div");
+    ph.className="msg"; ph.innerHTML="<b>智能体：</b>正在向 DeepSeek 请求…";
+    log.appendChild(ph);
+    document.getElementById("chatInput").value="";
+    try{
+      const ans=await F.callDeepSeek(q, F.buildContext(data, supp), cfg);
+      log.removeChild(ph);
+      addChat("<b>智能体（DeepSeek）：</b>", ans);
+    }catch(e){
+      log.removeChild(ph);
+      addChat("<b>智能体：</b>", "DeepSeek 调用失败（"+e.message+"）。已回退至规则回答：\n"+ruleAnswer(q,data,supp));
+    }
+    return;
+  }
+  addChat("<b>智能体：</b>", ruleAnswer(q,data,supp));
+  document.getElementById("chatInput").value="";
+}
+
+(function initLLM(){
+  const cfg=loadLLMConfig();
+  if(cfg.apiKey) document.getElementById("llmKey").value=cfg.apiKey;
+  if(cfg.baseUrl) document.getElementById("llmUrl").value=cfg.baseUrl;
+  if(cfg.model) document.getElementById("llmModel").value=cfg.model;
+  document.getElementById("llmOn").checked=!!cfg.enabled;
+  refreshLLMStatus();
+})();
+
+['llmOn','llmKey'].forEach(id=>document.getElementById(id).addEventListener('change',refreshLLMStatus));
+document.getElementById('llmKey').addEventListener('input',refreshLLMStatus);
+
+// ===== 动画引擎：数字滚动 + 进场揭示 =====
+function parseFirstNum(s){
+  if(s == null) return null;
+  const m = String(s).match(/-?\d[\d,]*\.?\d*/);
+  if(!m) return null;
+  return { num: parseFloat(m[0].replace(/,/g,'')), prefix: String(s).slice(0, m.index), suffix: String(s).slice(m.index + m[0].length) };
+}
+function animateNumber(el, finalStr, dur){
+  dur = dur || 900;
+  if(!el) return;
+  if(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches){ el.textContent = finalStr; return; }
+  const p = parseFirstNum(finalStr);
+  if(!p){ el.textContent = finalStr; return; }
+  const dec = (p.num % 1 !== 0) ? String(p.num).split('.')[1].length : 0;
+  const start = performance.now();
+  function fmt(v){
+    if(dec) return p.prefix + v.toFixed(dec) + p.suffix;
+    return p.prefix + Math.round(v).toLocaleString() + p.suffix;
+  }
+  function step(t){
+    const k = Math.min(1, (t - start) / dur);
+    const e = 1 - Math.pow(1 - k, 3);
+    el.textContent = fmt(p.num * e);
+    if(k < 1) requestAnimationFrame(step);
+    else el.textContent = finalStr;
+  }
+  requestAnimationFrame(step);
+}
+function setupReveal(){
+  const els = document.querySelectorAll('.panel');
+  if(!('IntersectionObserver' in window)){ els.forEach(e => e.classList.add('in-view')); return; }
+  const io = new IntersectionObserver((entries) => {
+    entries.forEach(en => { if(en.isIntersecting){ en.target.classList.add('in-view'); io.unobserve(en.target); } });
+  }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+  els.forEach(e => io.observe(e));
+}
+
+// 首屏默认载入示例
+setupReveal();
+useSample();
+</script>
+</body>
+</html>

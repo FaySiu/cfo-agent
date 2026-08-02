@@ -1,0 +1,40 @@
+# 操作系统文件
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# 编辑器/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# 日志与临时文件
+*.log
+*.tmp
+.cache/
+
+# 依赖（本项目无 npm/pip 依赖安装目录，但保留以防万一）
+node_modules/
+__pycache__/
+*.pyc
+*.pyo
+
+# 开发调试产物（不进入发布仓库）
+_dev/
+__inline_check.js
+__screenshots/
+__shots2/
+__verify_shots/
+index.v2.html
+
+# 本地测试服务器可能生成的文件
+.env
+.env.local
+
+# 用户上传的真实财务数据（不应提交到公开仓库）
+# 如果用户把真实数据放在项目根目录，请保留在本地或私有存储
+uploads/
+*_真实数据*.xlsx
+*_真实数据*.csv
